@@ -149,11 +149,9 @@ function mkConfigPayload(sensitivity) {
 
 function mkViewPayload() {
   return {
-    ok: true,
-    dataDir: 'C:/test/dream-wander-data',
-    wander: ['第一段走神。', '第二段走神。'],
-    residue: null,
-    copies: [],
+    wander: [{ text: '第一段走神。', at: '12:56' }, { text: '第二段旧段。', at: null }],
+    residue: { name: 'x.md', text: '残留哨兵文本', at: 1700000000000 },
+    copies: [{ name: '2026-11-21-1.md', text: '副本正文', at: 1700000000000 }],
     frame: null,
     dreaming: null,
     enabled: { dream: true, wander: true, scope: 1 },
@@ -287,4 +285,12 @@ test('client 渲染冒烟：其余字段行正常（无空控件行、素材卡�
   }
   assert.ok(text.includes('最近巡检：'), '运行状态缺少「最近巡检」心跳行');
   assert.equal((text.match(/词池 /g) || []).length, 1, '「词池」行应只有一条（双词池行已合并）');
+});
+
+
+test('面板冒烟：内容查看（走神带时间、残留不渲染、副本带时间）', async () => {
+  const { text } = await renderPanel({ config: mkConfigPayload('mid'), view: mkViewPayload() });
+  assert.ok(text.includes('内容查看'), '内容查看折叠区存在');
+  assert.ok(!text.includes('残留哨兵文本'), '残留文本不渲染');
+  assert.ok(!text.includes('[object Object]'), '无对象拼接');
 });

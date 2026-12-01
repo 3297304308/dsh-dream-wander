@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Store, localDay } from '../lib/store.js';
+import { Store, stripWanderStamp, localDay } from '../lib/store.js';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'dw-store-'));
 
@@ -74,4 +74,34 @@ test('agent() 新建条目带 lastHuman（防首次 tick 立刻满足独处）',
   const a = s.agent('x');
   assert.ok(a.lastHuman > 0);
   assert.ok(a.lastActivity > 0);
+});
+
+
+test('latestResidue：形态二/同名副本不误杀、词句残留正常带入（P0-1 回归）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dw-store-res-'));
+  const st = new Store(dir);
+  fs.mkdirSync(path.join(dir, '残留'), { recursive: true });
+  fs.mkdirSync(path.join(dir, '梦境副本'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '残留', '2026-11-22-1.md'), '词：杯子\n记得最深的一句：水渍。\n', 'utf8');
+  fs.writeFileSync(path.join(dir, '梦境副本', '2026-11-22-1.md'), '梦正文□□□', 'utf8');
+  // 场景A：词句残留 + 同名副本已存在 → 必须返回残留文本（不能被 copyBitmaps/basename 误杀）
+  st.state.her = { residueAt: Date.now(), residuePath: path.join(dir, '残留', '2026-11-22-1.md') };
+  st.state.copyBitmaps = { '2026-11-22-1.md': [1] };
+  assert.ok(String(st.latestResidue() ?? '').includes('词：杯子'), '词句残留应正常返回');
+  // 场景B：形态二指向梦境副本 → 返回 null
+  st.state.her.residuePath = path.join(dir, '梦境副本', '2026-11-22-1.md');
+  assert.equal(st.latestResidue(), null, '形态二（副本路径）不参与带入');
+  // 场景C：旧打码文件（memoryBitmaps 记录）→ null
+  st.state.her.residuePath = path.join(dir, '残留', 'old-blur.md');
+  fs.writeFileSync(path.join(dir, '残留', 'old-blur.md'), '旧打码□□', 'utf8');
+  st.state.memoryBitmaps = { 'old-blur.md': [0] };
+  assert.equal(st.latestResidue(), null, '旧打码文件不参与带入');
+});
+
+
+test('stripWanderStamp：段首/行内/双戳全部剥离', () => {
+  assert.equal(stripWanderStamp('[12:34] 正文'), '正文');
+  assert.equal(stripWanderStamp('正文里 [12:34] 有时间'), '正文里 有时间');
+  assert.equal(stripWanderStamp('[12:34] [08:00] 双戳'), '双戳');
+  assert.equal(stripWanderStamp('无时间戳正文'), '无时间戳正文');
 });

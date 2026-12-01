@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { normalizeVisibility, retentionDays } from '../lib/copy.js';
 
 test('normalizeVisibility：默认/补格/截断/吸附/单调', () => {
-  assert.deepEqual(normalizeVisibility(undefined), [80, 40, 20, 0, 0]);
-  assert.deepEqual(normalizeVisibility([]), [80, 40, 20, 0, 0]);
+  assert.deepEqual(normalizeVisibility(undefined), [50, 30, 10, 0, 0]);
+  assert.deepEqual(normalizeVisibility([]), [50, 30, 10, 0, 0]);
   assert.deepEqual(normalizeVisibility([80, 40]), [80, 40, 0, 0, 0]);
   assert.deepEqual(normalizeVisibility([1, 2, 3, 4, 5, 6]), [0, 0, 0, 0, 0]);
   assert.deepEqual(normalizeVisibility([85, 43, 21, 0, 0]), [90, 40, 20, 0, 0]);

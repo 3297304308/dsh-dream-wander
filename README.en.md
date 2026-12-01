@@ -82,7 +82,7 @@ All fields and defaults (the panel is mostly dropdowns; paths, word lists and na
 | `frame.interruptMin` / `naturalMin` | `30` / `120` | how long the last frame stays (minutes) |
 | `residue.form` | `blur` | `blur` = pixelated dream text (default) / `words` = three words plus one sentence |
 | `residue.hours` / `tiers` | `24` / `[50,100,200,300]` | words form only: retention hours and tier bounds |
-| `residue.visibility` | `[50,30,10,0,0]` | blur form only: visible-ratio sequence |
+| `residue.visibility` (deprecated) | `[50,30,10,0,0]` | blur form only: visible-ratio sequence |
 | `mood.hours` | `2` | mood influence duration |
 | `freq.speechTools` | `['send_message','reply']` | speech tool whitelist (suffix match; their `messages` count as spoken words) |
 | `freq.countAssistantText` | `auto` | body text: auto=skip when a speech tool is used / on / off |
@@ -98,10 +98,10 @@ Deprecated fields (still parsed, ignored, hidden from the panel): `judge.kMin`, 
 
 ## Data & privacy
 
-- **What you will see**: wander paragraphs and dream copies live in files under the data directory (see below); the panel has a read-only **Contents** section where you can view today's wanders, the latest residue, the last 3 dream copies, the last frame and the in-progress dream text that has been released. The dream body **never appears in the chat**; the character only remembers the residue and the last frame.
+- **What you will see**: wander paragraphs and dream copies live in files under the data directory (see below); the panel has a read-only **Contents** section where you can view today's wanders, the latest dream copies, the last 3 dream copies, the last frame and the in-progress dream text that has been released. The dream body **never appears in the chat**; the character only remembers the residue and the last frame.
 - **Extra LLM calls**: one generation per wander; with the material card in digest mode, one extra summarization call at the first wake of each day (raw mode: none); a dream is roughly one scene generation + one per half-act (about 10 with defaults; intervals/acts/retries change it). Injecting changed content rewrites the full system prompt once (long chats may see a token spike). All calls go through your configured LLM provider — no telemetry, no uploads.
 - **Where the data lives**: `<DSH_HOME>/dream-wander-data` by default (`DSH_HOME` falls back to `~/.dsh`). Set `dataDir: "./data"` to keep data inside the plugin directory (portable); `DREAM_WANDER_DATA` env is also supported; relative paths resolve against the plugin directory.
-- **Files**: `state.json` (state machine, judging progress, replacement bitmaps, word pool, session ids, the material card `material` (digest mode), **the character's wander texts and drowsy lines**), `走神/<date>.md`, `残留/`, `梦境副本/`, `plugin.log`, `apply-status.json`, `instance.lock`.
+- **Files**: `state.json` (state machine, judging progress, replacement bitmaps, word pool, session ids, the material card `material` (digest mode), **the character's wander texts and drowsy lines**), `走神/<date>.md`, `残留/` (words form only; the pixelated form points to `梦境副本/`), `梦境副本/`, `plugin.log`, `apply-status.json`, `instance.lock`.
 - **Contents viewer (read-only)**: the read-only section needs loopback source + loopback Host + same-origin + GET (POST 405, remote/foreign 403). Screenshot carefully — it shows dream/residue text (□ marks pixelated characters).
 - **Before distributing**: delete `data/` and `instance.lock`; never commit them (git and npm packaging both exclude them).
 - **Privacy note**: the plugin uploads nothing; but the data directory may be readable by the agent's own sandbox depending on your DSH setup.

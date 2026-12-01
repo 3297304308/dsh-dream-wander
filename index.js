@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULTS, mergeConfig, roundProbs, clampCounts } from './lib/config.js';
-import { Store, localDay } from './lib/store.js';
+import { Store, localDay , stripWanderStamp } from './lib/store.js';
 import { Freq, FREQ_VERSION } from './lib/freq.js';
 import { Wander, WANDER_SYSTEM_TEMPLATE } from './lib/wander.js';
 import { Dream } from './lib/dream.js';
@@ -262,7 +262,7 @@ const memory = new Memory(store, cfg);
       if (her.status === 'awake' && (!wasAwake || silentLong)) refreshWanderMemory(id);
       // 副本降档挂接"唤醒"（设计约定十一节：唤醒→降档重算→开始思考；幂等）
       if (cfg.copy?.degrade === 'daily') copy.degradeAll();
-      // 打码梦文本形态的降档同样按天挂接（幂等；只处理 memory 自己的文件）
+      // 旧打码梦文本残留文件按天降档（2026-11-22 起新残留跟随梦境副本，这里只兼容旧文件）
       if (cfg.residue?.form === 'blur') memory.degradeAll();
       store.save();
     } catch (e) { store.log(`inbox handler ERROR: ${e?.message ?? e}`); }
@@ -684,7 +684,7 @@ const memory = new Memory(store, cfg);
         const file = store.wanderPath(day);
         if (fs.existsSync(file)) {
           const raw = fs.readFileSync(file, 'utf8');
-          const segments = raw.split('\n\n').map((s) => s.trim()).filter(Boolean);
+          const segments = raw.split('\n\n').map((s) => stripWanderStamp(s.trim())).filter(Boolean);
           const injected = her.wanderInjectedCount ?? 0;
           const fresh = segments.slice(injected, injected + 3);
           if (fresh.length) {
@@ -800,9 +800,14 @@ const residueFilePathFor = (her) => {
   try {
     const raw = String(her?.residuePath ?? '');
     if (!raw) return '';
-    const cand = path.join(store.dir, '残留', path.basename(raw));
-    if (fs.existsSync(cand)) return cand;
+    const base = path.basename(raw);
+    // 优先 state 记录的绝对路径（blur 指向梦境副本；旧数据可能指向残留/）
     if (path.isAbsolute(raw) && fs.existsSync(raw)) return raw;
+    // 旧数据目录迁移兼容：当前数据目录下 残留/ 或 梦境副本/ 同名文件
+    for (const sub of ['残留', '梦境副本']) {
+      const cand = path.join(store.dir, sub, base);
+      if (fs.existsSync(cand)) return cand;
+    }
     return '';
   } catch { return ''; }
 };
@@ -839,6 +844,15 @@ const residueTextFor = (her) => {
   // 注：可见字数按比例×总字数四舍五入取整，差一两个字属正常浮动（字数只有整数）
   const residueBlurTextFor = (her) => {
     try {
+      // 旧 words 格式残留文件不能当打码梦文本整段注入（2026-11-22 验证员发现）
+      // 旧 words 格式残留文件（含任何 reason 的标题行）不能当打码梦文本整段注入
+      const probePath = residueFilePathFor(her);
+      if (probePath) {
+        try {
+          const probe = fs.readFileSync(probePath, 'utf8');
+          if (/^梦（[^）]*）/m.test(probe) || /^词：/m.test(probe) || /^记得最深的一句：/m.test(probe)) return null;
+        } catch {}
+      }
       if (!her.residueAt || !her.residuePath) return null;
       const fp = residueFilePathFor(her);
     if (!fp) return null;
@@ -1234,7 +1248,7 @@ const residueTextFor = (her) => {
       return false;
     }
     // 请求准入（审查 B05/E10）：只接受本机回环 Host；带 Origin 必须同源；POST 必须 JSON 且限 64KB
-    const admitRequest = (req) => {
+  const admitRequest = (req) => {
       // 连接来源必须是本机回环（Host 头可伪造，socket 来源不可）：DSH 绑到局域网时本接口也不对外
       const remote = String(req.socket?.remoteAddress ?? '');
       const loopback = !remote || remote === '127.0.0.1' || remote === '::1' || /^::ffff:127\./.test(remote);

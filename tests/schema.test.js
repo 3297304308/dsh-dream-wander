@@ -21,7 +21,7 @@ test('配置 schema 默认值：判定/演出/残留关键项', () => {
   assert.equal(cfg.play.maxDurationMin, 90); // 作者定：默认 90
   assert.equal(cfg.residue.form, 'blur'); // 作者定：默认打码梦文本
   assert.deepEqual(cfg.residue.visibility, [50, 30, 10, 0, 0]);
-  assert.deepEqual(cfg.copy.visibility, [80, 40, 20, 0, 0]);
+  assert.deepEqual(cfg.copy.visibility, [50, 30, 10, 0, 0]);
 });
 
 test('配置 schema 拒绝越界值', () => {

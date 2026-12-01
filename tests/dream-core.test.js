@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
-import { Dream } from '../lib/dream.js';
+import { Dream, pickDeepSentence } from '../lib/dream.js';
 import { localDay } from '../lib/store.js';
 
 // ---------------------------------------------------------------- fixtures
@@ -24,7 +24,7 @@ function baseCfg(over = {}) {
     play: { halfChars: [40, 40], intervalMin: [100, 100], actsPerRelease: 0.5, maxDurationMin: 90 },
     actJump: { sceneP: 0, timeP: 0, linkage: 0.75, chainP: 0.65 },
     residue: { form: 'words', hours: 24, tiers: [50, 100, 200, 300], visibility: [50, 30, 10, 0, 0] },
-    copy: { degrade: 'daily', visibility: [80, 40, 20, 0, 0], keepDays: 3 },
+    copy: { degrade: 'daily', visibility: [50, 30, 10, 0, 0], keepDays: 3 },
     frame: { interruptMin: 30, naturalMin: 120 },
     mood: { hours: 2, scale: [70, 80, 60] },
     ...over,
@@ -76,6 +76,7 @@ function makeHarness(opts = {}) {
     residuePath: (day, seq = '') => path.join(dir, '残留', `${day}${seq ? `-${seq}` : ''}.md`),
     pruneResidue: () => {},
     writeCopy: (day, seq, content) => { copies.push({ day, seq, text: content }); },
+    copyPath: (day, seq = '') => path.join(dir, '梦境副本', `${day}${seq ? `-${seq}` : ''}.md`),
   };
   const { stream, calls } = makeStream(opts.responses ?? []);
   const ctx = {
@@ -486,4 +487,48 @@ test('health：运行状态摘要字段齐全（面板 GET 依赖）', async (t)
   assert.equal(health.dreamAt, 222);
   assert.equal(health.dreamHalfN, null);
   assert.ok('lastFinish' in health);
+});
+
+
+test('结算 blur 形态：残留指向梦境副本（不写残留文件）', async (t) => {
+  const released = '梦文本内容。'.repeat(40);
+  const her = {
+    status: 'dreaming',
+    remaining: 0,
+    usedCount: 1,
+    dream: dreamSt(released, { judgedByCharacter: true, moodKind: 'good' }),
+  };
+  const cfg = baseCfg({ residue: { form: 'blur', hours: 24, tiers: [50, 100, 200, 300], visibility: [50, 30, 10, 0, 0] } });
+  const h = makeHarness({ her, cfg, responses: [['水渍']] });
+  t.after(() => h.dream.dispose());
+
+  await h.dream.finishBySignal('sid');
+  assert.ok(her.residuePath, '残留路径已设置');
+  assert.ok(her.residuePath.includes('梦境副本'), '残留指向梦境副本：' + her.residuePath);
+  assert.equal(Object.keys(h.residues).length, 0, '不再单独写残留文件');
+  assert.equal(h.copies.length, 1, '副本照常写');
+});
+
+
+test('自然收尾：梦境副本不含协议标记（【收尾】/【最深】/好坏行）', async (t) => {
+  const body = '水渍还在。'.repeat(30) + '\n【收尾】\n好\n【最深】水渍里那张脸是我自己。';
+  const her = { status: 'dreaming', remaining: 0, usedCount: 1, dream: dreamSt(body, { judgedByCharacter: true, moodKind: 'good' }) };
+  const h = makeHarness({ her, responses: [[]] });
+  t.after(() => h.dream.dispose());
+  await h.dream.finishBySignal('sid');
+  const copyText = h.copies[0]?.text ?? '';
+  assert.ok(!copyText.includes('【收尾】'), '副本不含收尾标记：' + copyText.slice(-40));
+  assert.ok(!copyText.includes('【最深】'), '副本不含最深标记');
+  assert.ok(copyText.includes('水渍还在。'), '副本保留正文');
+});
+
+
+test('pickDeepSentence：编造/改写的最深句必须丢弃（2026-11-28 修复恒真校验）', () => {
+  const body = '夜里厨房灯影沉下来，我凑近喝水，只剩一口。';
+  assert.equal(pickDeepSentence(body, '我凑近喝水'), '我凑近喝水', '原样摘抄才保留');
+  assert.equal(pickDeepSentence(body, '我 凑近 喝水'), '我 凑近 喝水', '空白差异容忍（归一化后仍包含）');
+  assert.equal(pickDeepSentence('忽然踩空，心里一惊。', '忽然踩空。'), '忽然踩空。', '标点微改容忍（逗号补句号）');
+  assert.equal(pickDeepSentence(body, '我梦见了一整片海'), '', '编造句丢弃');
+  assert.equal(pickDeepSentence(body, ''), '', '空串直接空');
+  assert.equal(pickDeepSentence('', '任何句子'), '', '正文为空时一律丢弃');
 });
