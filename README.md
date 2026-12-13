@@ -6,7 +6,7 @@
 
 > **English**: Mind-wandering and dreaming for DeepSeek Harness agents: idle reverie, sleep judging, dream play-out, and waking residue. Data lives under `<DSH_HOME>/dream-wander-data` by default; set `dataDir: "./data"` to keep data inside the plugin directory. See the configuration table below.
 
-- **走神**：角色独处时产生的短促联想（≤50 字），角色记得，之后可提起也可不提起。
+- **走神**：角色独处时产生的短促联想（默认 ≤50 字（高档 70）），角色记得，之后可提起也可不提起。
 - **做梦**：静默满确认期即入睡，入睡后的判定时长内按曲线抽命中时刻（睡满整段命中率 = `hitP`，默认 0.5），命中且角色还在睡就在那一刻开演，同时扣掉当日 1 场额度（当日额度上限 `dreamsPerDay`，做一场扣 1、扣到 0 当天不再判；一整天没静默过就完全不判）；梦中角色分半幕自由生成梦境；醒来后按档位留下残留（默认打码梦文本；可切词句残留）与模糊心情。
 - **梦醒记忆有两种形态可二选一**：打码梦文本（默认，直接指向梦境副本、可见比例跟随副本）/ 词句残留（最多三词一句、24 小时）。
 - 两者互不依赖，可各自独立开关。
@@ -28,7 +28,7 @@
 
 ## 环境要求
 
-- **DSH 0.2.2-rc.3**（cordis 4.x）——插件按此版本契约实现，目前只在 0.2.2-rc.3 上验证；`engines.dsh` 已声明兼容范围，不兼容版本会被 DSH 拒绝加载。
+- **DSH 0.2.2-rc.3**（cordis 4.x）——插件按此版本契约实现，按 0.2.2-rc.3 契约实现，rc.3 / rc.5 实测；`engines.dsh` 已声明兼容范围，不兼容版本会被 DSH 拒绝加载。
 - **npm 依赖**：`@deepseek-ai/schemastery`（配置校验）——从 npm 注册表安装时会自动拉取；**本地目录 / git clone 安装不会自动装依赖**，需先在插件目录跑一次 `pnpm install`（或 `npm install`）把依赖装齐（离线环境需先准备）。
 - **LLM 通道**：默认 `deepseek-account`/`deepseek-flash`，需要 DSH 已登录可用账号。
 - **可选：qq-bridge**（外部程序，不随本包分发、不修改它）——用于信号通道（做梦期间的外部中断、被动回应代发、休眠发生探测）。
@@ -59,11 +59,13 @@
 | `wander.window` | `[8, 20]` | 走神允许时段（小时数，面板整点/半点下拉；跨零点写 22—6） |
 | `wander.untilSleep` | `true` | 放宽至入睡前（起点不变、终点放宽到入睡；跨零点窗口下无额外放宽，仍按起点到次日终点前） |
 | `wander.aloneMin` | `15` | 独处触发时长（分钟） |
-| `wander.p` / `factor` / `threshold` / `max` | `0.3` / `2` / `10` / `50` | 触发概率 / 过度在意因子 / 阈值 / 单条上限 |
-| `wander.angleP` | `0.8` | 联想入口注入概率（0-1；每次从 20 个角度里挑一个引导方向。0=不干涉） |
+| `wander.p` / `factor` / `threshold` / `max` | `0.3` / `2` / `10` / `50` | 触发概率 / 过度在意因子 / 阈值 / 单条上限（低/高档会覆盖上限） |
+| `wander.angleP` | `0.8` | 联想入口注入概率（0-1；默认每次从 20 个角度里挑一个引导方向，0=不干涉；低/高档会覆盖为 0.6/1.0 并只用 8/10 个子集） |
+| `wander.divergence` | `mid` | 走神发散程度（低=收着写眼前的小事 / 中=现状 / 高=允许想到很远、很久以前；选低/高会覆盖 angleP 与单条上限） |
 | `wander.reasoningEffort` | `low` | 走神生成推理档（low 省 token、少复述指令词） |
 | `wander.material.enabled` | `true` | 每日素材卡（每天首次醒来把最近几天的事压成一段印象给走神当背景；只进生成，不进会话） |
 | `wander.material.days` | `3` | 素材回溯天数（1-14） |
+| `wander.material.structured` | `true` | 素材结构化（digest 时按四段整理：最近在忙的事 / 最近定下的事 / 卡住的地方 / 其他印象；关掉退回一段印象） |
 | `freq.speechTools` | `['send_message','reply']` | 发言工具白名单（工具名后缀匹配；其 `messages` 计为"说出口的话"） |
 | `freq.countAssistantText` | `auto` | 正文文本计频：auto=检测到发言工具时不计 / on=总计 / off=不计 |
 | `freq.countReasoning` | `session` | 会话推理是否计入词频（插件自己生成的推理永远不计） |
@@ -86,7 +88,7 @@
 | `actJump.sceneP` / `timeP` / `linkage` | `0.25` / `0.25` / `0.75` | 幕拍：场景跳跃 / 时间跳跃 / 跳跃关联程度 |
 | `retry` | `2` | 生成失败重试次数 |
 | `copy.degrade` | `daily` | 副本降档驱动（daily/restart） |
-| `copy.visibility` | `[80,40,20,0,0]` | 副本可见比例序列（保留期由此唯一决定） |
+| `copy.visibility` | `[50,30,10,0,0]` | 副本可见比例序列（保留期由此唯一决定） |
 | `frame.interruptMin` / `naturalMin` | `30` / `120` | 中断/自然梦画面留存（分钟） |
 | `residue.form` | `blur` | `blur`=打码梦文本（默认）/ `words`=词句残留 |
 | `residue.hours` / `tiers` | `24` / `[50,100,200,300]` | 仅词句形态：保留时长与档位边界 |
@@ -108,9 +110,20 @@
 
 取词时对每个词做合格性检查：虚词、乱码、碎片剔除；另内置一张「取词屏蔽表」只挡低信息量叙事词（如 觉得/心里/出去/整天…，不开放配置）。它只影响入梦取词与过度在意候选，不影响词频统计与在意池分母。
 
+## 走神读取什么、不读什么
+
+- **读**：最近几天的事压成的素材卡（默认 digest 四段结构化、摘要落 state；raw 形态不生成摘要、原文只在内存）；桥接那边最近 5 条非自己消息（每条 60 字，只当背景、禁止复述）；最近一场梦的残留（概率带入）；她自己今天写过的走神（只用于去重和避重词，不贴原句）。
+- **不读**：DSH 的记忆系统、MEMORY/USER 文件、会话日志全文；不读其他工具的参数与返回值（只读发言工具白名单里的消息文本，用来判断她"说出口的话"）；不读任何工作区文件正文（只读桥接 state 与插件自己的数据文件）；不读历史旧词（设计上已废弃）。
+- **开关**：关掉"每日素材卡"只停素材卡摘要；桥接消息的"只当背景"读取是独立的（README 在此披露）。
+- **注入**：每次唤醒最多注入 3 段本次新走神、记忆封顶 12 条/600 字；未注入的段随日切清除。
+
+## 产出自检（只写日志）
+
+梦和走神结束后会跑一次纯代码的硬缺陷自检（自指/重复句/收尾断句/协议泄漏/称呼/复述最近聊天等），结果只写进插件日志（只有计数与代码，不含任何梦或走神的原文）；它不修改文本、不重试、不额外调用模型。
+
 ## 已知限制
 
-- 面板 API（`/api/dream-wander/config`、`/api/dream-wander/view`）由插件自建防护：只接受本机回环 Host、带 Origin 必须同源、POST 只收 JSON 且限 64KB；暂未接入 DSH 统一访问检查（`connection` 服务），若把 DSH 端口通过反向代理/隧道暴露出去，远程可能读写这些接口（默认本机使用安全）。已列入 0.1.4 待办。
+- 面板 API（`/api/dream-wander/config`、`/api/dream-wander/view`）由插件自建防护：只接受本机回环 Host、带 Origin 必须同源、POST 只收 JSON 且限 64KB；暂未接入 DSH 统一访问检查（`connection` 服务），若把 DSH 端口通过反向代理/隧道暴露出去，远程可能读写这些接口（默认本机使用安全）。已列入 0.1.5 待办。
 
 ## 数据与隐私
 

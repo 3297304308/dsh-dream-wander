@@ -57,12 +57,14 @@ All fields and defaults (the panel is mostly dropdowns; paths, word lists and na
 | `wander.aloneMin` | `15` | minutes alone before the solo trigger |
 | `wander.p` / `factor` / `threshold` / `max` | `0.3` / `2` / `10` / `50` | trigger chance / over-attention multiplier / threshold / max length |
 | `wander.angleP` | `0.8` | associative-entry injection chance (0–1; one of 20 angles guides each wander; 0 = off) |
+| `wander.divergence` | `mid` | Wander divergence (low = stay with what's at hand / mid = current behavior / high = let thoughts drift far; low/high override angleP and max) |
 | `wander.reasoningEffort` | `low` | wander generation reasoning effort (low saves tokens) |
 | `wander.overCareShare` | `0.04` | over-care share threshold (used when sensitivity = custom) |
 | `wander.overCareLead` | `1.5` | over-care lead ratio (used when sensitivity = custom) |
 | `wander.overCareSensitivity` | `mid` | over-care sensitivity: low (0.06/2.0) / mid (0.04/1.5) / high (0.02/1.2) / custom |
 | `wander.material.enabled` | `true` | daily material card (compress the last days into a short impression as background for wanders; generation-only, never the chat) |
 | `wander.material.days` | `3` | look-back days for material (1–14) |
+| `wander.material.structured` | `true` | Structured material card (four sections: what's being worked on / recently settled things / stuck points / other impressions; digest only) |
 | `wander.material.form` | `digest` | `digest` = compressed impression (one extra call per day) / `raw` = recent message fragments (no call, numbers and time words blurred) |
 | `wander.dupThreshold` | `0.95` | repetition threshold (0.1–1; similarity ≥ this counts as a repeat) |
 | `cycle.residueP` | `0.3` | chance to bring a residue into a wander |
@@ -78,7 +80,7 @@ All fields and defaults (the panel is mostly dropdowns; paths, word lists and na
 | `actJump.sceneP` / `timeP` / `linkage` | `0.25` / `0.25` / `0.75` | act breaks: scene jump / time jump / linkage |
 | `retry` | `2` | retries for failed generation/judging calls |
 | `copy.degrade` | `daily` | copy degradation driver |
-| `copy.visibility` | `[80,40,20,0,0]` | copy visibility sequence (retention is derived from it) |
+| `copy.visibility` | `[50,30,10,0,0]` | copy visibility sequence (retention is derived from it) |
 | `frame.interruptMin` / `naturalMin` | `30` / `120` | how long the last frame stays (minutes) |
 | `residue.form` | `blur` | `blur` = pixelated dream text (default) / `words` = three words plus one sentence |
 | `residue.hours` / `tiers` | `24` / `[50,100,200,300]` | words form only: retention hours and tier bounds |
@@ -128,9 +130,19 @@ Signal channel (optional, qq-bridge):
 | Wander repeats itself | lower *dup threshold* (stricter) or raise it (looser) |
 | Want to uninstall | see below; injected system prompts in old sessions are cleared after a turn or a session reset |
 
+## Self-check (log only)
+
+After each dream segment and wandering segment, the plugin runs a pure-code hard-defect check (self-reference / duplicate sentences / truncated endings / marker leaks / forms of address / verbatim-chat reuse, etc). Results are written only to the plugin log as counts (no original text); it never rewrites text, retries, or makes extra model calls.
+
+## What wandering reads (and does not)
+
+- **Reads**: the daily material card (four sections; summary in state, raw text in memory only); the 5 most recent non-self messages from the bridge (60 chars each, background only, never quoted); the latest dream residue (probabilistic); today's own wandering segments (dedup/avoid-list only, never re-pasted).
+- **Does not read**: DSH memory system, MEMORY/USER files, full session logs, file contents, tool arguments/results, historical old words (deprecated by the design).
+- **Injection**: at most 3 new segments per wake-up, memory capped at 12 segments / 600 chars; un-injected segments are cleared at day rollover.
+
 ## Limitations
 
-- Verified only against DSH 0.2.2-rc.3 (`engines.dsh` blocks incompatible versions but does not guarantee behavior)
+- Verified against DSH 0.2.2-rc.3 and 0.2.2-rc.5 (`engines.dsh` blocks incompatible versions but does not guarantee behavior)
 - Panel UI is currently Chinese (`locale/` has English title/description only)
 - Multiple sessions: only the first session in scope is used for signal polling
 - Multiple profiles sharing the default data directory contend for `instance.lock` — give each profile its own `dataDir`

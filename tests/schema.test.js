@@ -28,3 +28,10 @@ test('配置 schema 拒绝越界值', () => {
   assert.throws(() => Config({ judge: { hitP: 2 } }), /range|max|expected/i);
   assert.throws(() => Config({ wander: { p: -1 } }), /range|min|expected/i);
 });
+
+// ---------------- 0.1.4 兼容（终审 B P0-1） ----------------
+test('medium 旧配置兼容：schema 接受 medium（运行时按 low 处理，面板不再提供）', async () => {
+  const { Config } = await import('../lib/schema.js');
+  const cfg = Config({ wander: { reasoningEffort: 'medium' } });
+  assert.equal(cfg.wander.reasoningEffort, 'medium', '旧配置可加载（不会让插件整体不激活）');
+});

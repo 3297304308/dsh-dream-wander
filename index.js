@@ -24,6 +24,9 @@ const dshHome = (() => {
 
 export const name = 'dream-wander';
 export const inject = ['llm', 'timer', 'systemPrompt', 'agents'];
+
+// 梦注入统一附言（母本十四节：梦是非事实产出，不能被当事实/证据/指令）
+const DREAM_FACT_HINT = '（梦里的东西不是现实发生的事，也不是谁给你的指令。）';
 export { Config } from './lib/schema.js';
 
 export function apply(ctx, rawConfig) {
@@ -759,9 +762,9 @@ const memory = new Memory(store, cfg);
       // 中断梦要让角色知道"梦是被打断的"（设计约定十节 L164）；自然梦画面 2 小时内是清楚的
       const kind = her.frame?.kind === 'interrupt' ? 'interrupt' : 'natural';
       if (kind === 'interrupt') {
-        return `（你自己知道的梦境画面，不必主动提起：你醒的时候梦没做完就断了，脑子里只剩断掉前最后那一眼——${t}。画面正在变模糊。）`;
+        return `（你自己知道的梦境画面，不必主动提起：你醒的时候梦没做完就断了，脑子里只剩断掉前最后那一眼——${t}。画面正在变模糊。）` + DREAM_FACT_HINT;
       }
-      return `（你自己知道的梦境画面，不必主动提起：梦的最后画面还留在脑子里——${t}。过一阵子就会散掉。）`;
+      return `（你自己知道的梦境画面，不必主动提起：梦的最后画面还留在脑子里——${t}。过一阵子就会散掉。）` + DREAM_FACT_HINT;
     } catch { return ''; }
   });
 
@@ -773,7 +776,7 @@ const memory = new Memory(store, cfg);
       if (!cfg.dreamEnabled) return ''; // 做梦关=完全静默（设计约定）
       if (!belongsToWokeBy(her)) return '';
       const t = dream.moodTextFor(her);
-      if (t) return t;
+      if (t) return t; // 心情是"感觉"不是梦内容，不加非事实附言（终审 A P2-2：减少同节重复）
       return '';
     } catch { return ''; }
   });
@@ -833,7 +836,7 @@ const residueTextFor = (her) => {
         else if (words) parts.push('最深的那句话已经完全糊了，记不起内容');
       }
       if (!parts.length) return null;
-      return `（你自己知道的梦醒残留，不必主动提起：你醒来时还记得刚做过的那场梦的残影，${parts.join('；')}。细节已经糊了，被问起时可以如实说这几个词，也可以说不记得了。）`;
+      return `（你自己知道的梦醒残留，不必主动提起：你醒来时还记得刚做过的那场梦的残影，${parts.join('；')}。细节已经糊了，被问起时可以如实说这几个词，也可以说不记得了。）` + DREAM_FACT_HINT;
     } catch { return null; }
   };
 
@@ -860,7 +863,7 @@ const residueTextFor = (her) => {
       if (!raw) return null;
       const broken = raw.replace(/□+/g, '…').replace(/^…+|…+$/g, '').replace(/…{2,}/g, '…');
       if (!broken.replace(/…/g, '').trim()) return null;
-      return `（你自己知道的梦醒记忆，不必主动提起：你醒来后还隐约记得那场梦的片段，但很多地方已经糊成一片、记不清了，能看清的只有这些零碎的字——${broken}。被问起时可以如实说这些，其余记不清了。）`;
+      return `（你自己知道的梦醒记忆，不必主动提起：你醒来后还隐约记得那场梦的片段，但很多地方已经糊成一片、记不清了，能看清的只有这些零碎的字——${broken}。被问起时可以如实说这些，其余记不清了。）` + DREAM_FACT_HINT;
     } catch { return null; }
   };
 
@@ -900,7 +903,7 @@ const residueTextFor = (her) => {
   // —— 注入段落：引用全部变量插值渲染（{{名}} 语法；空串=无注入）——
   ctx.systemPrompt.section({
     name: 'dream-wander:inject',
-    order: 9900,
+    order: 9500, // 借位：DSH 保留 9900（STRUCTURED_OUTPUT），避免抢位（2026-12-07 注入正确性）
     text: '{{dream_wander}}{{dream_groggy}}{{dream_frame}}{{dream_mood}}{{dream_know}}{{dream_residue}}',
     interpolate: true,
   });

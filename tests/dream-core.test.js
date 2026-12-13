@@ -200,7 +200,7 @@ test('bootRecover：重启时 dreaming 一律作废（状态回 awake、梦/画�
 
 test('tick：命中开演 → 初始场景 ≤50 字、素材 5 词、开场用词从方向词中剔除、额度当场扣', async (t) => {
   const her = { status: 'sleeping', hitAt: Date.now() - 1, remaining: 1, usedCount: 0, allocDay: localDay() };
-  const sceneBody = '夜里的房间很安静，窗帘缝里透进一点光。'.repeat(8); // >50 字，验证截断
+  const sceneBody = '夜里的房间很安静，桌上一只杯子和一道裂纹。'.repeat(8); // >50 字，验证截断；含用词（画面词证据校验：必须真出现）
   const h = makeHarness({ her, responses: [[sceneBody + '\n【用词】杯子、裂纹']] });
   t.after(() => h.dream.dispose());
 
